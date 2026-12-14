@@ -58,9 +58,10 @@ button { font: inherit; }
 @keyframes pulse { from { transform: scale(1.14); } to { transform: scale(1); } }
 .hint { height: 20px; color: var(--muted); font-size: 15px; letter-spacing: 0.06em; text-transform: uppercase; }
 
-.cells { list-style: none; display: grid; grid-template-columns: repeat(8, 1fr); gap: 8px; width: 100%; max-width: 640px; margin: 14px 0 0; padding: 0; }
-.cells li { text-align: center; padding: 12px 0; border-radius: 10px; background: var(--panel-2); color: var(--muted); font-weight: 700; font-size: 20px; transition: background .12s, color .12s; position: relative; }
-.cells li:nth-child(4) { margin-right: 12px; }
+/* 4 and 8 (tap) are narrower and the same width; a small spacer column separates the two bars */
+.cells { list-style: none; display: grid; grid-template-columns: 1fr 1fr 1fr 0.7fr 4px 1fr 1fr 1fr 0.7fr; gap: 8px; width: 100%; max-width: 640px; margin: 14px 0 0; padding: 0; }
+.cells li { text-align: center; padding: 7px 0; border-radius: 9px; background: var(--panel-2); color: var(--muted); font-weight: 700; font-size: 18px; transition: background .12s, color .12s; position: relative; }
+.cells li:nth-child(5) { grid-column: 6; }
 .cells li.tap::after { content: "tap"; position: absolute; left: 0; right: 0; bottom: -18px; font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); font-weight: 500; }
 .cells li.on { background: var(--beat); color: var(--bg); transition: none; }
 .cells li[data-c="1"].on { background: var(--one); color: #fff; }
