@@ -1,0 +1,10 @@
+{
+  "name": "bachata-counter",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Finds the beat and the 1 in bachata songs and counts along visually.",
+  "scripts": {
+    "start": "node server.mjs"
+  }
+}

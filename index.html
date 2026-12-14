@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Bachata Counter</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">Bachata <span>Counter</span></div>
+    <p class="tagline">Finds the beat and the 1 of the 8-count, then counts along with the song.</p>
+  </header>
+
+  <main class="layout">
+    <aside class="library">
+      <h2>Live</h2>
+      <button id="mic-btn" class="mic-btn">
+        <strong>Listen with the microphone</strong>
+        <span>Counts along with music playing in the room</span>
+      </button>
+
+      <h2 class="songs-h">Songs</h2>
+      <label class="dropzone" id="dropzone">
+        <input type="file" id="file-input" accept="audio/*" hidden />
+        <strong>Open a song</strong>
+        <span>or drop an audio file here</span>
+      </label>
+      <h3 id="examples-h">Examples</h3>
+      <ul id="sample-list" class="sample-list"><li class="muted">Loading…</li></ul>
+    </aside>
+
+    <section class="stage">
+      <div class="now">
+        <div id="track-name" class="track-name">No song loaded</div>
+        <div id="status" class="status">Choose a song on the left.</div>
+        <div class="progress" id="progress" hidden><div id="progress-bar"></div></div>
+      </div>
+
+      <div class="counter" id="counter">
+        <div class="big" id="big-count">·</div>
+        <div class="hint" id="count-hint">&nbsp;</div>
+        <ol class="cells" id="cells">
+          <li data-c="1">1</li><li data-c="2">2</li><li data-c="3">3</li><li data-c="4" class="tap">4</li>
+          <li data-c="5">5</li><li data-c="6">6</li><li data-c="7">7</li><li data-c="8" class="tap">8</li>
+        </ol>
+      </div>
+
+      <div class="live-panel" id="live-panel" hidden>
+        <div class="meter"><div id="meter-bar"></div></div>
+        <label class="small">Sync offset <input type="range" id="live-offset" min="-250" max="250" step="10" value="0" /> <span id="live-offset-val">0 ms</span></label>
+        <span class="muted small">If the numbers come early or late, move the slider. Phone speakers and Bluetooth add delay.</span>
+      </div>
+
+      <div class="transport" id="transport">
+        <button id="play" class="play" disabled aria-label="Play">▶</button>
+        <div class="time"><span id="time-cur">0:00</span> / <span id="time-dur">0:00</span></div>
+        <canvas id="timeline" class="timeline" height="72"></canvas>
+      </div>
+
+      <div class="panels">
+        <div class="panel stats">
+          <div><span class="label">Tempo</span><span id="bpm" class="value">–</span></div>
+          <div><span class="label">Beat 1 of the bar</span><span id="conf-bar" class="value">–</span></div>
+          <div><span class="label">1 vs 5 of the phrase</span><span id="conf-phrase" class="value">–</span></div>
+        </div>
+
+        <div class="panel fix">
+          <span class="label">Count sounds wrong?</span>
+          <div class="buttons">
+            <button id="tap-one" disabled title="Press on the 1 while the song plays (key: 1)">This is the 1</button>
+            <button id="shift-minus" disabled title="Move the count one beat earlier (key: ←)">◀ 1 beat</button>
+            <button id="shift-plus" disabled title="Move the count one beat later (key: →)">1 beat ▶</button>
+            <button id="swap-15" disabled title="Swap 1 and 5 (key: ↑)">Swap 1 ↔ 5</button>
+            <button id="reset-shift" disabled title="Back to the detected count">Reset</button>
+          </div>
+          <span id="shift-info" class="muted small"></span>
+        </div>
+
+        <div class="panel options">
+          <span class="label">Options</span>
+          <label><input type="checkbox" id="opt-click" /> Click track (high on 1, mid on 5)</label>
+          <label><input type="checkbox" id="opt-flash" checked /> Flash screen on 1</label>
+          <label class="vol">Music volume <input type="range" id="opt-volume" min="0" max="1" step="0.05" value="0.9" /></label>
+        </div>
+      </div>
+      <p class="keys muted small">Keys: <kbd>Space</kbd> play/pause · <kbd>1</kbd> this is the 1 · <kbd>←</kbd>/<kbd>→</kbd> shift a beat · <kbd>↑</kbd> swap 1↔5 · click the timeline to jump</p>
+    </section>
+  </main>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
