@@ -116,7 +116,7 @@ function retrain() {
 }
 function showLearning() {
   const n = Object.keys(readJSON(LABELS_KEY, {})).length;
-  el.learnInfo.textContent = n ? `Learned from ${n} song${n === 1 ? '' : 's'} you corrected or confirmed; used for every new song.` : 'The app learns from your corrections.';
+  el.learnInfo.textContent = n ? `So far it has learned from ${n} song${n === 1 ? '' : 's'} on this device.` : 'Nothing learned yet on this device.';
   el.forget.hidden = !n;
 }
 el.forget.onclick = () => {
@@ -124,10 +124,10 @@ el.forget.onclick = () => {
   try { localStorage.removeItem(LABELS_KEY); localStorage.removeItem(WEIGHTS_KEY); } catch {}
   retrain();
 };
-el.confirm.onclick = () => { if (state.analysis && state.mode === 'file') { saveLabel(); el.shiftInfo.textContent = 'Thanks, saved as correct.'; } };
+el.confirm.onclick = () => { if (state.analysis && state.mode === 'file') { saveLabel(); el.shiftInfo.textContent = 'Saved ✓'; } };
 
 function showShiftInfo(sh) {
-  el.shiftInfo.textContent = sh ? `Your correction: ${sh <= 4 ? '+' + sh : '−' + (8 - sh)} beat${sh === 1 || sh === 7 ? '' : 's'} from the detected count.` : 'Using the detected count.';
+  el.shiftInfo.textContent = sh ? `Corrected: ${sh <= 4 ? '+' + sh : '−' + (8 - sh)}` : '';
 }
 
 // on phones the song list sits above the counter: bring the counter into view
@@ -163,20 +163,20 @@ async function loadSong(name, getArrayBuffer) {
     state.pausedAt = 0;
     el.timeDur.textContent = fmt(buffer.duration);
     drawTimeline();
-    setStatus('Listening for the beat and the 1…', 0.1);
+    setStatus('Analyzing…', 0.1);
     const analysis = await analyzeInWorker(mono.slice(), buffer.sampleRate, id);
     if (id !== state.loadId) return;
     state.analysis = analysis;
     state.shift = 0;
     const hadLabel = !!readJSON(LABELS_KEY, {})[songKey()];
     setShift(restoreLabel(), false);
-    if (hadLabel && state.shift === 0) el.shiftInfo.textContent = 'The detected count now matches your earlier correction.';
+    if (hadLabel && state.shift === 0) el.shiftInfo.textContent = 'Learned ✓';
     showStats();
     setControls(true);
-    setStatus('Ready. Press play (or Space).');
+    setStatus('');
   } catch (err) {
     console.error(err);
-    if (id === state.loadId) setStatus(`Could not read this file: ${err.message || err}`);
+    if (id === state.loadId) setStatus(`Could not read this file (${err.message || err})`);
   }
 }
 
@@ -184,7 +184,7 @@ function analyzeInWorker(samples, sampleRate, id) {
   return new Promise((resolve, reject) => {
     const onMsg = (e) => {
       if (e.data.id !== id) return;
-      if (e.data.progress != null) { setStatus('Listening for the beat and the 1…', 0.1 + 0.9 * e.data.progress); return; }
+      if (e.data.progress != null) { setStatus('Analyzing…', 0.1 + 0.9 * e.data.progress); return; }
       worker.removeEventListener('message', onMsg);
       if (e.data.error) reject(new Error(e.data.error)); else resolve(e.data.result);
     };
@@ -279,6 +279,13 @@ function click(when, freq, vol) {
 }
 
 // ---------- display ----------
+const optVibrate = $('opt-vibrate');
+if ('vibrate' in navigator) {
+  $('opt-vibrate-row').hidden = false;
+  optVibrate.checked = localStorage.getItem('bachata-vibrate') === '1';
+  optVibrate.onchange = () => { try { localStorage.setItem('bachata-vibrate', optVibrate.checked ? '1' : '0'); } catch {} if (optVibrate.checked) navigator.vibrate(70); };
+}
+
 const HINTS = { 1: 'one', 4: 'tap', 5: 'five', 8: 'tap' };
 function showCount(c, pulse) {
   for (const li of el.cells) li.classList.toggle('on', Number(li.dataset.c) === c);
@@ -286,6 +293,7 @@ function showCount(c, pulse) {
   el.big.className = 'big' + (c === 1 ? ' c1' : c === 5 ? ' c5' : c === 4 || c === 8 ? ' tap' : '');
   el.hint.innerHTML = c && HINTS[c] ? HINTS[c] : '&nbsp;';
   if (pulse) { void el.big.offsetWidth; el.big.classList.add('pulse'); }
+  if (pulse && c === 1 && optVibrate.checked) navigator.vibrate(70);
   if (pulse && c === 1 && el.optFlash.checked) {
     el.counter.classList.add('flash-one');
     requestAnimationFrame(() => requestAnimationFrame(() => el.counter.classList.remove('flash-one')));
@@ -439,7 +447,7 @@ async function startLive() {
   state.loadId++; // cancel a file that is still loading
   const ctx = ensureContext();
   await ctx.resume();
-  setStatus('Asking for the microphone…');
+  setStatus('');
   try {
     live.stream = await navigator.mediaDevices.getUserMedia({
       audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
@@ -473,7 +481,7 @@ async function startLive() {
   el.play.disabled = true;
   showShiftInfo(0);
   showCount(null);
-  setStatus('Listening… play some bachata near the microphone. The count starts after about 7 seconds.');
+  setStatus('Listening…');
   scrollToCounter();
 }
 
@@ -488,7 +496,7 @@ async function stopLive() {
   el.livePanel.hidden = true; el.transport.hidden = false;
   el.trackName.textContent = 'No song loaded';
   showCount(null);
-  setStatus('Choose a song on the left, or listen with the microphone.');
+  setStatus('');
 }
 
 el.micBtn.onclick = () => (state.mode === 'live' ? stopLive() : startLive());
@@ -497,11 +505,11 @@ function onLiveMessage(e) {
   const m = e.data;
   if (m.type === 'level') {
     el.meterBar.style.width = `${Math.min(100, Math.sqrt(m.rms) * 220)}%`;
-    if (!live.model && m.seconds < 7) setStatus(`Listening… ${Math.ceil(7 - m.seconds)} s until the first count.`);
+    if (!live.model && m.seconds < 7) setStatus(`Listening… ${Math.ceil(7 - m.seconds)}`);
     return;
   }
   if (m.type === 'silence') {
-    if (live.model) setStatus('Music stopped. Listening for the next song…');
+    if (live.model) setStatus('Listening…');
     live.model = null; live.pending = null; live.lastK = null; showCount(null);
     el.bpm.textContent = '–';
     return;
@@ -538,7 +546,7 @@ function onLiveMessage(e) {
   el.confBar.textContent = label(m.confidence.bar);
   el.confPhrase.textContent = label(m.confidence.phrase);
   for (const b of [el.tapOne, el.shiftMinus, el.shiftPlus, el.swap, el.reset]) b.disabled = false;
-  setStatus(`Counting live from the last ${Math.round(m.seconds)} s of audio.`);
+  setStatus('');
 }
 
 function liveDisplayTime() { return state.ctx.currentTime; }
@@ -599,4 +607,10 @@ el.dropzone.addEventListener('drop', (e) => { e.preventDefault(); el.dropzone.cl
 
 loadSampleList();
 showLearning();
+
+// help screen
+const help = $('help');
+$('help-btn').onclick = () => { showLearning(); help.showModal(); };
+$('help-close').onclick = () => help.close();
+help.addEventListener('click', (e) => { if (e.target === help) help.close(); }); // click outside closes
 requestAnimationFrame(frame);

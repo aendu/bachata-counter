@@ -9,7 +9,6 @@
 <body>
   <header class="topbar">
     <div class="brand">Bachata <span>Counter</span></div>
-    <p class="tagline">Finds the beat and the 1 of the 8-count, then counts along with the song.</p>
   </header>
 
   <main class="layout">
@@ -17,14 +16,12 @@
       <h2>Live</h2>
       <button id="mic-btn" class="mic-btn">
         <strong>Listen with the microphone</strong>
-        <span>Counts along with music playing in the room</span>
       </button>
 
       <h2 class="songs-h">Songs</h2>
       <label class="dropzone" id="dropzone">
         <input type="file" id="file-input" accept="audio/*" hidden />
         <strong>Open a song</strong>
-        <span>or drop an audio file here</span>
       </label>
       <h3 id="examples-h">Examples</h3>
       <ul id="sample-list" class="sample-list"><li class="muted">Loading…</li></ul>
@@ -33,7 +30,7 @@
     <section class="stage">
       <div class="now">
         <div id="track-name" class="track-name">No song loaded</div>
-        <div id="status" class="status">Choose a song on the left.</div>
+        <div id="status" class="status"></div>
         <div class="progress" id="progress" hidden><div id="progress-bar"></div></div>
       </div>
 
@@ -57,12 +54,10 @@
           <button id="confirm" disabled title="Tell the app this count is right, so it learns from it">Count is right ✓</button>
         </div>
         <span id="shift-info" class="muted small"></span>
-        <span class="muted small"><span id="learn-info">The app learns from your corrections.</span> <button id="forget" class="linkish" hidden>Forget what it learned</button></span>
       </div>
 
       <div class="live-panel" id="live-panel" hidden>
         <div class="meter"><div id="meter-bar"></div></div>
-        <span class="muted small">Listening level</span>
       </div>
 
       <div class="transport" id="transport">
@@ -80,14 +75,65 @@
 
         <div class="panel options">
           <span class="label">Options</span>
-          <label><input type="checkbox" id="opt-click" /> Click track (high on 1, mid on 5)</label>
+          <label><input type="checkbox" id="opt-click" /> Click track</label>
           <label><input type="checkbox" id="opt-flash" checked /> Flash screen on 1</label>
+          <label id="opt-vibrate-row" hidden><input type="checkbox" id="opt-vibrate" /> Vibrate on 1</label>
           <label class="vol">Music volume <input type="range" id="opt-volume" min="0" max="1" step="0.05" value="0.9" /></label>
         </div>
       </div>
-      <p class="keys muted small">Keys: <kbd>Space</kbd> play/pause · <kbd>1</kbd> or tap the number: this is the 1 · <kbd>←</kbd>/<kbd>→</kbd> shift a beat · <kbd>↑</kbd> swap 1↔5 · click the timeline to jump</p>
+      <button id="help-btn" class="help-btn">How it works</button>
     </section>
   </main>
+
+  <dialog id="help" class="help">
+    <div class="help-head">
+      <h2>How it works</h2>
+      <button id="help-close" class="help-close" aria-label="Close">✕</button>
+    </div>
+    <div class="help-body">
+      <section>
+        <h3>What it does</h3>
+        <p>Bachata Counter finds the beat of a bachata song and the 1 of the 8-count, then flashes the count (1–8) on every beat while the music plays.</p>
+      </section>
+      <section>
+        <h3>Two ways to use it</h3>
+        <p><strong>Listen with the microphone</strong>: counts along with music playing in the room. Allow microphone access and play a song nearby. The first count appears after about 7 seconds, and the count keeps adjusting as the song plays. When the music stops, it waits for the next song.</p>
+        <p><strong>Open a song</strong>: pick an audio file (or drop one on the button on a computer). The whole song is analyzed first, which takes a couple of seconds. Use play/pause and the timeline below the counter.</p>
+      </section>
+      <section>
+        <h3>Reading the display</h3>
+        <p>The big number is the current count. <span class="c-one">1</span> is red, <span class="c-five">5</span> is amber, and the taps on <span class="c-tap">4</span> and <span class="c-tap">8</span> are blue. The row of boxes shows where you are in the 8-count. With <em>Flash screen on 1</em>, the whole counter flashes on every 1.</p>
+        <p>The timeline shows the whole song on top, and the beats around the current moment below it, with their counts. Click or tap it to jump.</p>
+        <p><em>Tempo</em> is the speed in beats per minute. <em>Beat 1 of the bar</em> and <em>1 vs 5 of the phrase</em> say how sure the app is about where the 1 is.</p>
+      </section>
+      <section>
+        <h3>When the count is wrong</h3>
+        <p><strong>Tap the big number on a 1</strong> (or press <em>This is the 1</em>). The beat you tapped becomes the 1.</p>
+        <p><em>◀ 1 beat</em> / <em>1 beat ▶</em> move the count by one beat. <em>Swap 1 ↔ 5</em> fixes a count that is a half phrase off. <em>Reset</em> goes back to what the app detected. <em>Count is right ✓</em> confirms a correct count.</p>
+        <p>Corrections are remembered for each song on this device.</p>
+      </section>
+      <section>
+        <h3>It learns from you</h3>
+        <p>Every song you correct or confirm teaches the app how to tell the 1 from the 5, and it uses that for every new song, from files and from the microphone. One song changes things only a little; several songs that agree change them more. A correction by a single beat fixes that song only, because it is usually a mistimed tap.</p>
+        <p id="learn-info" class="muted"></p>
+        <button id="forget" class="linkish" hidden>Forget what it learned</button>
+      </section>
+      <section>
+        <h3>How the 1 is found</h3>
+        <p>The app listens for where the chords change (normally on the 1), the bass pattern (strong on 1 and 4, weakest on 2), the guitar, bongo and güira accents, and the starts of sections, which fall on the 1 of the 8-count rather than the 5. It combines these over the whole song, so it can also follow a song that adds an extra half phrase.</p>
+      </section>
+      <section>
+        <h3>Options and keys</h3>
+        <p><em>Click track</em> plays a high click on 1 and a middle click on 5 (songs only, not with the microphone).</p>
+        <p><em>Vibrate on 1</em> makes the phone buzz briefly on every 1, so you can feel it without looking. It only appears on phones whose browser allows vibration, such as Chrome on Android; iPhones don't let websites vibrate.</p>
+        <p>On a computer: <kbd>Space</kbd> play/pause · <kbd>1</kbd> this is the 1 · <kbd>←</kbd>/<kbd>→</kbd> move a beat · <kbd>↑</kbd> swap 1 ↔ 5.</p>
+      </section>
+      <section>
+        <h3>Privacy</h3>
+        <p>Everything runs in your browser. Songs and microphone audio are never uploaded, and what the app learns stays on this device.</p>
+      </section>
+    </div>
+  </dialog>
 
   <script type="module" src="js/app.js"></script>
 </body>
