@@ -1,5 +1,7 @@
 // UI: load a song, analyze it in a worker, play it and flash the bachata count on every beat.
 
+import { trainWeights } from './learning.js';
+
 const $ = (id) => document.getElementById(id);
 const el = {
   sampleList: $('sample-list'), dropzone: $('dropzone'), fileInput: $('file-input'),
@@ -10,7 +12,7 @@ const el = {
   tapOne: $('tap-one'), shiftMinus: $('shift-minus'), shiftPlus: $('shift-plus'), swap: $('swap-15'), reset: $('reset-shift'),
   shiftInfo: $('shift-info'), optClick: $('opt-click'), optFlash: $('opt-flash'), optVolume: $('opt-volume'),
   micBtn: $('mic-btn'), livePanel: $('live-panel'), transport: $('transport'), meterBar: $('meter-bar'),
-  liveOffset: $('live-offset'), liveOffsetVal: $('live-offset-val'), examplesH: $('examples-h'),
+  examplesH: $('examples-h'), confirm: $('confirm'), forget: $('forget'), learnInfo: $('learn-info'),
 };
 
 const state = {
@@ -57,15 +59,72 @@ function countAt(i) {
   const a = state.analysis;
   return mod(a.counts[i] - 1 - state.shift, 8) + 1;
 }
-const storageKey = () => `bachata-shift:${state.name}:${Math.round(state.analysis.duration)}`;
-function setShift(s) {
+// fromUser: a correction made by the user; it is saved and the detector learns from it
+function setShift(s, fromUser = true) {
   if (state.mode === 'live') { live.shift = mod(s, 8); live.lastK = null; showShiftInfo(live.shift); return; }
   state.shift = mod(s, 8);
-  try { localStorage.setItem(storageKey(), String(state.shift)); } catch {}
+  if (fromUser && state.analysis) saveLabel();
   showShiftInfo(state.shift);
   state.lastBeat = -1;
   drawTimeline();
 }
+
+// ---------- learning from corrections ----------
+// Each corrected (or confirmed) song is kept as a label: a small per-cue summary (phi) of the
+// analysis, the correction, and the time of one "1" so the correction survives re-analysis.
+const LABELS_KEY = 'bachata-labels', WEIGHTS_KEY = 'bachata-weights';
+const readJSON = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+const writeJSON = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+const songKey = () => `${state.name}:${Math.round(state.analysis.duration)}`;
+const learnedWeights = () => readJSON(WEIGHTS_KEY, null);
+
+function saveLabel() {
+  const a = state.analysis, labels = readJSON(LABELS_KEY, {});
+  // remember the "1" closest to where the user is listening (or the middle of the song)
+  const ref = songTime() > 0 ? songTime() : a.duration / 2;
+  let j = -1;
+  for (let i = 0; i < a.beats.length; i++) if (countAt(i) === 1 && (j < 0 || Math.abs(a.beats[i] - ref) < Math.abs(a.beats[j] - ref))) j = i;
+  labels[songKey()] = { phi: a.phi, shift: state.shift, oneTime: j >= 0 ? a.beats[j] : null, at: Date.now() };
+  writeJSON(LABELS_KEY, labels);
+  scheduleTraining();
+}
+function removeLabel() {
+  const labels = readJSON(LABELS_KEY, {});
+  delete labels[songKey()];
+  writeJSON(LABELS_KEY, labels);
+  scheduleTraining();
+}
+// after a new analysis: turn a saved correction into a shift for the new detection
+function restoreLabel() {
+  const a = state.analysis, lab = readJSON(LABELS_KEY, {})[songKey()];
+  if (!lab || lab.oneTime == null) return 0;
+  let j = 0;
+  for (let i = 1; i < a.beats.length; i++) if (Math.abs(a.beats[i] - lab.oneTime) < Math.abs(a.beats[j] - lab.oneTime)) j = i;
+  const shift = mod(a.counts[j] - 1, 8);
+  if (shift !== lab.shift || JSON.stringify(lab.phi) !== JSON.stringify(a.phi)) { state.shift = shift; saveLabel(); }
+  return shift;
+}
+
+let trainTimer = 0;
+function scheduleTraining() { clearTimeout(trainTimer); trainTimer = setTimeout(retrain, 300); }
+function retrain() {
+  const labels = Object.values(readJSON(LABELS_KEY, {})).filter((l) => l.phi);
+  if (labels.length) writeJSON(WEIGHTS_KEY, trainWeights(labels).weights);
+  else try { localStorage.removeItem(WEIGHTS_KEY); } catch {}
+  if (live.worker) live.worker.postMessage({ type: 'weights', weights: learnedWeights() });
+  showLearning();
+}
+function showLearning() {
+  const n = Object.keys(readJSON(LABELS_KEY, {})).length;
+  el.learnInfo.textContent = n ? `Learned from ${n} song${n === 1 ? '' : 's'} you corrected or confirmed; used for every new song.` : 'The app learns from your corrections.';
+  el.forget.hidden = !n;
+}
+el.forget.onclick = () => {
+  if (!confirm('Forget everything the app learned from your corrections?')) return;
+  try { localStorage.removeItem(LABELS_KEY); localStorage.removeItem(WEIGHTS_KEY); } catch {}
+  retrain();
+};
+el.confirm.onclick = () => { if (state.analysis && state.mode === 'file') { saveLabel(); el.shiftInfo.textContent = 'Thanks, saved as correct.'; } };
 
 function showShiftInfo(sh) {
   el.shiftInfo.textContent = sh ? `Your correction: ${sh <= 4 ? '+' + sh : '−' + (8 - sh)} beat${sh === 1 || sh === 7 ? '' : 's'} from the detected count.` : 'Using the detected count.';
@@ -108,9 +167,10 @@ async function loadSong(name, getArrayBuffer) {
     const analysis = await analyzeInWorker(mono.slice(), buffer.sampleRate, id);
     if (id !== state.loadId) return;
     state.analysis = analysis;
-    let saved = 0;
-    try { saved = Number(localStorage.getItem(storageKey())) || 0; } catch {}
-    setShift(saved);
+    state.shift = 0;
+    const hadLabel = !!readJSON(LABELS_KEY, {})[songKey()];
+    setShift(restoreLabel(), false);
+    if (hadLabel && state.shift === 0) el.shiftInfo.textContent = 'The detected count now matches your earlier correction.';
     showStats();
     setControls(true);
     setStatus('Ready. Press play (or Space).');
@@ -129,7 +189,7 @@ function analyzeInWorker(samples, sampleRate, id) {
       if (e.data.error) reject(new Error(e.data.error)); else resolve(e.data.result);
     };
     worker.addEventListener('message', onMsg);
-    worker.postMessage({ id, samples, sampleRate }, [samples.buffer]);
+    worker.postMessage({ id, samples, sampleRate, weights: learnedWeights() }, [samples.buffer]);
   });
 }
 
@@ -144,7 +204,7 @@ function showStats() {
 }
 
 function setControls(on) {
-  for (const b of [el.play, el.tapOne, el.shiftMinus, el.shiftPlus, el.swap, el.reset]) b.disabled = !on;
+  for (const b of [el.play, el.tapOne, el.shiftMinus, el.shiftPlus, el.swap, el.reset, el.confirm]) b.disabled = !on;
 }
 
 // ---------- playback ----------
@@ -339,7 +399,19 @@ const curShift = () => (state.mode === 'live' ? live.shift : state.shift);
 el.shiftMinus.onclick = () => setShift(curShift() - 1);
 el.shiftPlus.onclick = () => setShift(curShift() + 1);
 el.swap.onclick = () => setShift(curShift() + 4);
-el.reset.onclick = () => setShift(0);
+el.reset.onclick = () => {
+  if (state.mode === 'live') return setShift(0);
+  setShift(0, false);
+  if (state.analysis) removeLabel();
+};
+// tap the big number (or anywhere on the counter) on the 1
+el.counter.addEventListener('pointerdown', (e) => {
+  if (el.tapOne.disabled) return;
+  e.preventDefault();
+  tapOne();
+  el.counter.classList.add('tapped');
+  setTimeout(() => el.counter.classList.remove('tapped'), 150);
+});
 el.play.onclick = () => (state.playing ? pause() : play());
 el.optVolume.oninput = () => { if (state.gain) state.gain.gain.value = Number(el.optVolume.value); };
 el.optClick.onchange = () => { if (state.playing) state.nextClick = beatIndexAt(songTime()) + 1; };
@@ -361,8 +433,6 @@ const live = {
   model: null, pending: null, lastModelAt: 0, shift: 0, lastK: null,
 };
 
-function liveOffset() { return Number(el.liveOffset.value) / 1000; }
-el.liveOffset.oninput = () => { el.liveOffsetVal.textContent = `${el.liveOffset.value} ms`; live.lastK = null; };
 
 async function startLive() {
   stop();
@@ -388,6 +458,7 @@ async function startLive() {
   const ch = new MessageChannel();
   live.node.port.postMessage({ port: ch.port1 }, [ch.port1]);
   live.worker.postMessage({ port: ch.port2 }, [ch.port2]);
+  live.worker.postMessage({ type: 'weights', weights: learnedWeights() });
   live.model = null; live.pending = null; live.shift = 0; live.lastK = null;
 
   state.mode = 'live';
@@ -398,7 +469,7 @@ async function startLive() {
   el.livePanel.hidden = false; el.transport.hidden = true;
   el.trackName.textContent = 'Live: microphone';
   el.bpm.textContent = el.confBar.textContent = el.confPhrase.textContent = '–';
-  for (const b of [el.tapOne, el.shiftMinus, el.shiftPlus, el.swap, el.reset]) b.disabled = true;
+  for (const b of [el.tapOne, el.shiftMinus, el.shiftPlus, el.swap, el.reset, el.confirm]) b.disabled = true;
   el.play.disabled = true;
   showShiftInfo(0);
   showCount(null);
@@ -470,7 +541,7 @@ function onLiveMessage(e) {
   setStatus(`Counting live from the last ${Math.round(m.seconds)} s of audio.`);
 }
 
-function liveDisplayTime() { return state.ctx.currentTime + liveOffset(); }
+function liveDisplayTime() { return state.ctx.currentTime; }
 
 function liveFrame() {
   const md = live.model;
@@ -527,4 +598,5 @@ el.dropzone.addEventListener('dragleave', () => el.dropzone.classList.remove('ov
 el.dropzone.addEventListener('drop', (e) => { e.preventDefault(); el.dropzone.classList.remove('over'); openFile(e.dataTransfer.files[0]); });
 
 loadSampleList();
+showLearning();
 requestAnimationFrame(frame);

@@ -28,9 +28,11 @@ An AudioWorklet (`js/mic-worklet.js`) streams microphone audio to `js/live-worke
    - section changes and the start of the music fall on the 1 of the 8-count, not the 5.
    It may change phase mid-song, for example after a break or an extra half phrase.
 
-## Correcting the count
+## Correcting the count (and learning from it)
 
-If the count is off, press **This is the 1** (or key `1`) on a 1. You can also shift by one beat (`←`/`→`) or swap 1 and 5 (`↑`). Corrections are saved per song in the browser.
+If the count is off, tap the big number on a 1 (or press **This is the 1** or key `1`). You can also shift by one beat (`←`/`→`) or swap 1 and 5 (`↑`), and press **Count is right ✓** to confirm a correct count. Corrections are saved per song in the browser.
+
+Every corrected or confirmed song also becomes a training example (`js/learning.js`). The app re-weights the 1-vs-5 cues so that your songs come out right, and uses those weights for every new song, both files and live. The learning is deliberately conservative. Only the 1-vs-5 weights are learned, since the bar-level cues are reliable and a one-beat correction is usually a mistimed tap. Each weight stays within a band around its default. A single song moves the weights only a little; several consistent songs move them more. Learning is stored in the browser, per device. *Forget what it learned* resets it.
 
 ## Test harness
 

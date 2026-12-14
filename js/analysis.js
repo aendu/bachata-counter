@@ -360,29 +360,63 @@ function viterbi8(emis, phraseCost, slipCost) {
 const PHRASE_ONE = [1, 0, 0, 0, -1, 0, 0, 0];
 const PHRASE_MH = [-1, 0, 1, 1, 1, 0, -1, -1];
 const PHRASE_BASS = [0, 0, 1, 1, 0, 0, -1, -1];
-const W = { h2: 1.0, h4: 0.6, bass: 0.35, mh: 0.25, ph_harm: 0.25, ph_nov: 0.25, ph_mh: 1.0, ph_bass: 0.5, start: 2 };
+// Weight of each cue. These are the defaults; corrections made by the user can train them
+// (see learning.js), and the learned weights are passed in via opts.weights.
+export const DEFAULT_WEIGHTS = { h2: 1.0, h4: 0.6, bass: 0.35, mh: 0.25, ph_harm: 0.25, ph_nov: 0.25, ph_mh: 1.0, ph_bass: 0.5, start: 2 };
+export const WEIGHT_KEYS = Object.keys(DEFAULT_WEIGHTS);
+
+// Evidence of each cue that beat i is count c+1 (one value per weight key, before weighting).
+function cueTerms(cues, i, c, out) {
+  const { h2, h4, h8, novelty, bassHit, mhHit, firstActive } = cues;
+  const q = c % 4, one = q === 0 ? 1 : -1 / 3;
+  out[0] = h2[i] * one;                              // h2: chords change on 1 (2-beat windows)
+  out[1] = h4[i] * one;                              // h4: chords change on 1 (bar windows)
+  out[2] = bassHit[i] * BASS_TEMPLATE[q];            // bass
+  out[3] = mhHit[i] * MIDHIGH_TEMPLATE[q];           // mh
+  out[4] = (h4[i] + h8[i]) * PHRASE_ONE[c];          // ph_harm: bigger change on 1 than on 5
+  out[5] = novelty[i] * PHRASE_ONE[c];               // ph_nov: sections start on 1
+  out[6] = mhHit[i] * PHRASE_MH[c] * 0.5;            // ph_mh
+  out[7] = bassHit[i] * PHRASE_BASS[c] * 0.5;        // ph_bass
+  out[8] = i === firstActive ? PHRASE_ONE[c] : 0;    // start: the music starts on 1
+  return out;
+}
+
+function weightVector(weights) {
+  const w = { ...DEFAULT_WEIGHTS, ...(weights || {}) };
+  return WEIGHT_KEYS.map((k) => (Number.isFinite(w[k]) ? w[k] : DEFAULT_WEIGHTS[k]));
+}
 
 // Emission[i][c]: evidence that beat i is count c+1. Shared by file analysis and live mode.
-export function buildEmissions({ h2, h4, h8, novelty, bassHit, mhHit, active, firstActive = -1 }) {
-  return h2.map((_, i) => {
+export function buildEmissions(cues, weights) {
+  const w = weightVector(weights), t = new Array(WEIGHT_KEYS.length);
+  return cues.h2.map((_, i) => {
     const e = new Array(8).fill(0);
-    if (!active[i]) return e;
+    if (!cues.active[i]) return e;
     for (let c = 0; c < 8; c++) {
-      const q = c % 4;
+      cueTerms(cues, i, c, t);
       let s = 0;
-      // bar level (which beat is 1 of 4)
-      s += (W.h2 * h2[i] + W.h4 * h4[i]) * (q === 0 ? 1 : -1 / 3);
-      s += W.bass * bassHit[i] * BASS_TEMPLATE[q];
-      s += W.mh * mhHit[i] * MIDHIGH_TEMPLATE[q];
-      // phrase level (1 vs 5)
-      s += (W.ph_harm * (h4[i] + h8[i]) + W.ph_nov * novelty[i]) * PHRASE_ONE[c];
-      s += W.ph_mh * mhHit[i] * PHRASE_MH[c] * 0.5;
-      s += W.ph_bass * bassHit[i] * PHRASE_BASS[c] * 0.5;
-      if (i === firstActive) s += W.start * PHRASE_ONE[c];
+      for (let k = 0; k < w.length; k++) s += w[k] * t[k];
       e[c] = s;
     }
     return e;
   });
+}
+
+// phi[k][s]: total evidence of cue k for the alignment "path shifted by s counts",
+// normalized per song. Small (9 x 8) summary of a song that is enough to learn weights from.
+export function phaseFeatures(cues, path) {
+  const K = WEIGHT_KEYS.length, phi = WEIGHT_KEYS.map(() => new Array(8).fill(0)), t = new Array(K);
+  let n = 0;
+  for (let i = 0; i < path.length; i++) {
+    if (!cues.active[i]) continue;
+    n++;
+    for (let s = 0; s < 8; s++) {
+      cueTerms(cues, i, (path[i] + s) % 8, t);
+      for (let k = 0; k < K; k++) phi[k][s] += t[k];
+    }
+  }
+  const norm = Math.sqrt(Math.max(1, n));
+  return phi.map((row) => row.map((v) => +(v / norm).toFixed(4)));
 }
 
 // opts.live: the buffer is a slice of a song (microphone), so its start is not the song start.
@@ -424,7 +458,8 @@ export function analyze(samples, sampleRate, onProgress = () => {}, opts = {}) {
   const firstActive = opts.live ? -1000 : Math.max(0, rmsDb.findIndex((d) => d > loud - 20));
   onProgress(0.9);
 
-  const emis = buildEmissions({ h2, h4, h8, novelty, bassHit, mhHit, active, firstActive });
+  const cues = { h2, h4, h8, novelty, bassHit, mhHit, active, firstActive };
+  const emis = buildEmissions(cues, opts.weights);
   // A half-phrase jump (count 4 -> 1) is only plausible at a clear section boundary,
   // or inside the intro (intros often have an odd length / pickup before the song "settles").
   const phraseCost = novelty.map((v, i) => (i < firstActive + 32 ? 8 : v > 3 ? 15 : 60));
@@ -457,6 +492,7 @@ export function analyze(samples, sampleRate, onProgress = () => {}, opts = {}) {
     beats: times,
     counts,
     confidence: { bar: toConf(barMargin, 1), phrase: toConf(phraseMargin, 1.5) },
+    phi: phaseFeatures(cues, path),
     debug: {
       rawBpm: tempo.bpm, jitterMs: grid.jitterMs, switches, switchAt, barMargin, phraseMargin, firstActive,
       votes: { harm: vote(h2, ones), bass: vote(bassHit, BASS_TEMPLATE), mh: vote(mhHit, MIDHIGH_TEMPLATE) },

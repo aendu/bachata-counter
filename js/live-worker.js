@@ -3,6 +3,7 @@
 import { analyze } from './analysis.js';
 
 const MAX_S = 30, MIN_S = 7, EVERY_S = 1.0;
+let weights = null;
 let chunks = [], total = 0, sr = 24000, lastRun = 0, busy = false, silentFor = 0;
 
 function reset(keepSeconds = 0) {
@@ -35,7 +36,7 @@ function run() {
   let o = 0; for (const c of chunks) { buf.set(c.samples, o); o += c.samples.length; }
   const t0 = chunks[0].start, dur = total / sr;
   try {
-    const r = analyze(buf, sr, undefined, { live: true });
+    const r = analyze(buf, sr, undefined, { live: true, weights });
     // reference beat: the last beat at least 0.4 s before the end (the very end is unreliable)
     let i = r.beats.length - 1;
     while (i > 0 && r.beats[i] > dur - 0.4) i--;
@@ -56,4 +57,5 @@ function run() {
 self.onmessage = (e) => {
   if (e.data && e.data.port) { e.data.port.onmessage = (m) => onChunk(m.data); return; }
   if (e.data && e.data.type === 'reset') reset();
+  if (e.data && e.data.type === 'weights') weights = e.data.weights;
 };

@@ -45,6 +45,11 @@ button { font: inherit; }
 .progress div { height: 100%; width: 0; background: var(--one); transition: width .1s; }
 
 .counter { position: relative; background: var(--panel); border-radius: 22px; padding: 28px 24px 24px; display: flex; flex-direction: column; align-items: center; gap: 6px; overflow: hidden; transition: background .25s; }
+.counter { cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+.counter.tapped { box-shadow: inset 0 0 0 3px var(--one); }
+.tap-hint { margin-top: 18px; }
+.linkish { background: none; border: none; color: var(--muted); text-decoration: underline; cursor: pointer; padding: 0; font-size: inherit; }
+#confirm { border-color: #3c7a4f; }
 .counter.flash-one { background: #4a1623; transition: none; }
 .big { font-size: clamp(120px, 22vw, 240px); font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; color: var(--beat); transform-origin: center; }
 .big.pulse { animation: pulse .28s ease-out; }

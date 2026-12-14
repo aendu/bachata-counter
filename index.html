@@ -40,16 +40,30 @@
       <div class="counter" id="counter">
         <div class="big" id="big-count">·</div>
         <div class="hint" id="count-hint">&nbsp;</div>
+        <div class="tap-hint muted small" id="tap-hint">Tap the number on the 1 to correct the count</div>
         <ol class="cells" id="cells">
           <li data-c="1">1</li><li data-c="2">2</li><li data-c="3">3</li><li data-c="4" class="tap">4</li>
           <li data-c="5">5</li><li data-c="6">6</li><li data-c="7">7</li><li data-c="8" class="tap">8</li>
         </ol>
       </div>
 
+      <div class="panel fix">
+        <span class="label">Count sounds wrong?</span>
+        <div class="buttons">
+          <button id="tap-one" disabled title="Press on the 1 while the song plays (key: 1)">This is the 1</button>
+          <button id="shift-minus" disabled title="Move the count one beat earlier (key: ←)">◀ 1 beat</button>
+          <button id="shift-plus" disabled title="Move the count one beat later (key: →)">1 beat ▶</button>
+          <button id="swap-15" disabled title="Swap 1 and 5 (key: ↑)">Swap 1 ↔ 5</button>
+          <button id="reset-shift" disabled title="Back to the detected count">Reset</button>
+          <button id="confirm" disabled title="Tell the app this count is right, so it learns from it">Count is right ✓</button>
+        </div>
+        <span id="shift-info" class="muted small"></span>
+        <span class="muted small"><span id="learn-info">The app learns from your corrections.</span> <button id="forget" class="linkish" hidden>Forget what it learned</button></span>
+      </div>
+
       <div class="live-panel" id="live-panel" hidden>
         <div class="meter"><div id="meter-bar"></div></div>
-        <label class="small">Sync offset <input type="range" id="live-offset" min="-250" max="250" step="10" value="0" /> <span id="live-offset-val">0 ms</span></label>
-        <span class="muted small">If the numbers come early or late, move the slider. Phone speakers and Bluetooth add delay.</span>
+        <span class="muted small">Listening level</span>
       </div>
 
       <div class="transport" id="transport">
@@ -65,18 +79,6 @@
           <div><span class="label">1 vs 5 of the phrase</span><span id="conf-phrase" class="value">–</span></div>
         </div>
 
-        <div class="panel fix">
-          <span class="label">Count sounds wrong?</span>
-          <div class="buttons">
-            <button id="tap-one" disabled title="Press on the 1 while the song plays (key: 1)">This is the 1</button>
-            <button id="shift-minus" disabled title="Move the count one beat earlier (key: ←)">◀ 1 beat</button>
-            <button id="shift-plus" disabled title="Move the count one beat later (key: →)">1 beat ▶</button>
-            <button id="swap-15" disabled title="Swap 1 and 5 (key: ↑)">Swap 1 ↔ 5</button>
-            <button id="reset-shift" disabled title="Back to the detected count">Reset</button>
-          </div>
-          <span id="shift-info" class="muted small"></span>
-        </div>
-
         <div class="panel options">
           <span class="label">Options</span>
           <label><input type="checkbox" id="opt-click" /> Click track (high on 1, mid on 5)</label>
@@ -84,7 +86,7 @@
           <label class="vol">Music volume <input type="range" id="opt-volume" min="0" max="1" step="0.05" value="0.9" /></label>
         </div>
       </div>
-      <p class="keys muted small">Keys: <kbd>Space</kbd> play/pause · <kbd>1</kbd> this is the 1 · <kbd>←</kbd>/<kbd>→</kbd> shift a beat · <kbd>↑</kbd> swap 1↔5 · click the timeline to jump</p>
+      <p class="keys muted small">Keys: <kbd>Space</kbd> play/pause · <kbd>1</kbd> or tap the number: this is the 1 · <kbd>←</kbd>/<kbd>→</kbd> shift a beat · <kbd>↑</kbd> swap 1↔5 · click the timeline to jump</p>
     </section>
   </main>
 
